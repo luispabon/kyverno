@@ -871,28 +871,37 @@ func (c *controller) buildForJSONPoliciesMutation(cfg config.Configuration, caBu
 		return err
 	}
 
-	validate := buildWebhookRules(cfg,
+	validate, err := buildWebhookRules(cfg,
 		c.server,
 		config.MutatingPolicyWebhookName,
 		"/mpol",
 		c.servicePort,
 		caBundle,
 		mpols,
-		c.celExpressionCache)
+		c.celExpressionCache,
+		c.excludeBootstrapResources)
+	if err != nil {
+		return err
+	}
 
 	nmpols, err := c.getNamespacedMutatingPolicies()
 	if err != nil {
 		return err
 	}
 
-	validate = append(validate, buildWebhookRules(cfg,
+	nmpolWebhooks, err := buildWebhookRules(cfg,
 		c.server,
 		config.NamespacedMutatingPolicyWebhookName,
 		"/nmpol",
 		c.servicePort,
 		caBundle,
 		nmpols,
-		c.celExpressionCache)...)
+		c.celExpressionCache,
+		c.excludeBootstrapResources)
+	if err != nil {
+		return err
+	}
+	validate = append(validate, nmpolWebhooks...)
 	// Only the (namespaced) MutatingPolicy webhooks are reinvoked; the image
 	// verification webhooks below keep the API default.
 	mutatingPolicyWebhooks := len(validate)
@@ -902,28 +911,38 @@ func (c *controller) buildForJSONPoliciesMutation(cfg config.Configuration, caBu
 		return err
 	}
 
-	validate = append(validate, buildWebhookRules(cfg,
+	ivpolWebhooks, err := buildWebhookRules(cfg,
 		c.server,
 		config.ImageValidatingPolicyMutateWebhookName,
 		"/ivpol/mutate",
 		c.servicePort,
 		caBundle,
 		ivpolsNeedingMutation(ivpols),
-		c.celExpressionCache)...)
+		c.celExpressionCache,
+		c.excludeBootstrapResources)
+	if err != nil {
+		return err
+	}
+	validate = append(validate, ivpolWebhooks...)
 
 	nivpols, err := c.getNamespacedImageValidatingPolicies()
 	if err != nil {
 		return err
 	}
 
-	validate = append(validate, buildWebhookRules(cfg,
+	nivpolWebhooks, err := buildWebhookRules(cfg,
 		c.server,
 		config.NamespacedImageValidatingPolicyMutateWebhookName,
 		"/nivpol/mutate",
 		c.servicePort,
 		caBundle,
 		ivpolsNeedingMutation(nivpols),
-		c.celExpressionCache)...)
+		c.celExpressionCache,
+		c.excludeBootstrapResources)
+	if err != nil {
+		return err
+	}
+	validate = append(validate, nivpolWebhooks...)
 
 	mutate := make([]admissionregistrationv1.MutatingWebhook, 0, len(validate))
 	for i, w := range validate {
@@ -1001,14 +1020,18 @@ func (c *controller) buildForJSONPoliciesValidation(cfg config.Configuration, ca
 	if err != nil {
 		return err
 	}
-	vpolWebhooks := buildWebhookRules(cfg,
+	vpolWebhooks, err := buildWebhookRules(cfg,
 		c.server,
 		config.ValidatingPolicyWebhookName,
 		"/vpol",
 		c.servicePort,
 		caBundle,
 		pols,
-		c.celExpressionCache)
+		c.celExpressionCache,
+		c.excludeBootstrapResources)
+	if err != nil {
+		return err
+	}
 
 	for i := range vpolWebhooks {
 		vpolWebhooks[i].Rules = sortedRules(deDuplicatedRules(vpolWebhooks[i].Rules))
@@ -1019,14 +1042,18 @@ func (c *controller) buildForJSONPoliciesValidation(cfg config.Configuration, ca
 	if err != nil {
 		return err
 	}
-	nvpolWebhooks := buildWebhookRules(cfg,
+	nvpolWebhooks, err := buildWebhookRules(cfg,
 		c.server,
 		config.NamespacedValidatingPolicyWebhookName,
 		"/nvpol",
 		c.servicePort,
 		caBundle,
 		nvpols,
-		c.celExpressionCache)
+		c.celExpressionCache,
+		c.excludeBootstrapResources)
+	if err != nil {
+		return err
+	}
 
 	for i := range nvpolWebhooks {
 		nvpolWebhooks[i].Rules = sortedRules(deDuplicatedRules(nvpolWebhooks[i].Rules))
@@ -1037,14 +1064,18 @@ func (c *controller) buildForJSONPoliciesValidation(cfg config.Configuration, ca
 	if err != nil {
 		return err
 	}
-	gpolWebhooks := buildWebhookRules(cfg,
+	gpolWebhooks, err := buildWebhookRules(cfg,
 		c.server,
 		config.GeneratingPolicyWebhookName,
 		"/gpol",
 		c.servicePort,
 		caBundle,
 		gpols,
-		c.celExpressionCache)
+		c.celExpressionCache,
+		c.excludeBootstrapResources)
+	if err != nil {
+		return err
+	}
 
 	for i := range gpolWebhooks {
 		gpolWebhooks[i].Rules = sortedRules(deDuplicatedRules(gpolWebhooks[i].Rules))
@@ -1055,14 +1086,18 @@ func (c *controller) buildForJSONPoliciesValidation(cfg config.Configuration, ca
 	if err != nil {
 		return err
 	}
-	ngpolWebhooks := buildWebhookRules(cfg,
+	ngpolWebhooks, err := buildWebhookRules(cfg,
 		c.server,
 		config.NamespacedGeneratingPolicyWebhookName,
 		"/ngpol",
 		c.servicePort,
 		caBundle,
 		ngpols,
-		c.celExpressionCache)
+		c.celExpressionCache,
+		c.excludeBootstrapResources)
+	if err != nil {
+		return err
+	}
 
 	for i := range ngpolWebhooks {
 		ngpolWebhooks[i].Rules = sortedRules(deDuplicatedRules(ngpolWebhooks[i].Rules))
@@ -1073,14 +1108,18 @@ func (c *controller) buildForJSONPoliciesValidation(cfg config.Configuration, ca
 	if err != nil {
 		return err
 	}
-	ivpolWebhooks := buildWebhookRules(cfg,
+	ivpolWebhooks, err := buildWebhookRules(cfg,
 		c.server,
 		config.ImageValidatingPolicyValidateWebhookName,
 		"/ivpol/validate",
 		c.servicePort,
 		caBundle,
 		ivpols,
-		c.celExpressionCache)
+		c.celExpressionCache,
+		c.excludeBootstrapResources)
+	if err != nil {
+		return err
+	}
 
 	for i := range ivpolWebhooks {
 		ivpolWebhooks[i].Rules = sortedRules(deDuplicatedRules(ivpolWebhooks[i].Rules))
@@ -1091,14 +1130,18 @@ func (c *controller) buildForJSONPoliciesValidation(cfg config.Configuration, ca
 	if err != nil {
 		return err
 	}
-	nivpolWebhooks := buildWebhookRules(cfg,
+	nivpolWebhooks, err := buildWebhookRules(cfg,
 		c.server,
 		config.NamespacedImageValidatingPolicyValidateWebhookName,
 		"/nivpol/validate",
 		c.servicePort,
 		caBundle,
 		nivpols,
-		c.celExpressionCache)
+		c.celExpressionCache,
+		c.excludeBootstrapResources)
+	if err != nil {
+		return err
+	}
 
 	for i := range nivpolWebhooks {
 		nivpolWebhooks[i].Rules = sortedRules(deDuplicatedRules(nivpolWebhooks[i].Rules))
